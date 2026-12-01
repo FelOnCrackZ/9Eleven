@@ -40,7 +40,7 @@ CREATE TABLE `administrador` (
 --
 
 INSERT INTO `administrador` (`ID_Administrador`, `email`, `contrasena`) VALUES
-(1, 'admin@9eleven.com', 'neineleven9e@dmin');
+(1, 'admin@9eleven.com', '$2y$10$JS3z.ZWR3keOnCtpoFHB.upzrZnfRsOSeTnAs5C5mGPyjCZeWRMZ6');
 
 -- --------------------------------------------------------
 

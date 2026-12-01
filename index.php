@@ -47,12 +47,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_login'])) {
             $admin =$stmt->fetch();
 
             $claveValida = false;
-            if ($admin) {
-                if (password_get_info($admin['contrasena'])['algo'] !== null) {$claveValida = password_verify($clave,$admin['contrasena']);
-                } else {
-                    $claveValida = hash_equals($admin['contrasena'],$clave);
-                }
-            }
+
+        if ($admin) {
+            $claveValida = password_verify($clave, $admin['contrasena']);
+        }
 
             if ($admin &&$claveValida) {
                 // Reiniciar contador tras acceso exitoso

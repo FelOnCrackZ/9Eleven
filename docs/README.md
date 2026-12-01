@@ -168,7 +168,7 @@ Datos de ejemplo incluidos: 1 administrador, 4 categorías (Bebidas, Snacks, Lá
 | el administrador con ventas | la base lo **rechaza** |
 
 - **Falta una tabla de entradas de mercancía.** El requerimiento RF-12 pide registrar fecha, proveedor, producto, cantidad y precio unitario, y el modelo no lo soporta. Ver [`Management/product-backlog.md`](Management/product-backlog.md).
-- **Las contraseñas están en texto plano** en el script de ejemplo. Ver la advertencia de seguridad más abajo.
+- **Las contraseñas se almacenan mediante `password_hash()`**. El script `db_9eleven.sql` incluye el hash de la contraseña del administrador de prueba, no la contraseña original en texto plano.
 
 ---
 
@@ -199,7 +199,7 @@ Datos de ejemplo incluidos: 1 administrador, 4 categorías (Bebidas, Snacks, Lá
 
 5. **Abrir** `http://localhost/9eleven/`.
 
-6. **Iniciar sesión** con el administrador de prueba que crea el script: correo `admin@9eleven.com`. La contraseña está en la sentencia `INSERT INTO administrador` de `db_9eleven.sql`.
+6. **Iniciar sesión** con el administrador de prueba que crea el script: correo `admin@9eleven.com`. La contraseña de prueba corresponde al hash almacenado en `db_9eleven.sql`; el script no contiene la contraseña original en texto plano.
 
 ### Problemas comunes
 
@@ -216,8 +216,7 @@ Datos de ejemplo incluidos: 1 administrador, 4 categorías (Bebidas, Snacks, Lá
 
 Este es un proyecto académico pensado para correr **en local (XAMPP) con datos de ejemplo**. Antes de usarlo con datos reales o ponerlo en internet hay que resolver lo siguiente. Son tareas abiertas para quien continúe el proyecto (búscalas en los [issues](https://github.com/PatinoMiguel-22/9Eleven/issues) con la etiqueta `security`):
 
-- Las contraseñas se guardan **en texto plano** (la columna `contrasena` guarda el valor tal cual). Deben guardarse con `password_hash()` y validarse con `password_verify()`.
-- El login acepta contraseñas en texto plano a propósito, para los datos de ejemplo. Basta con guardar hashes en la base y quitar esa rama del código.
+- Las contraseñas se almacenan mediante `password_hash()` y se validan exclusivamente con `password_verify()` tanto en el inicio de sesión como en el cambio de contraseña. No se admite autenticación mediante contraseñas en texto plano.
 - No hay protección CSRF en los formularios ni `session_regenerate_id()` al iniciar sesión.
 - `cambiarContrasena.php` es pública y no limita intentos: permite probar contraseñas sin freno.
 - Si falla la conexión, `config.php` muestra el mensaje del error en pantalla, que puede revelar usuario y servidor.
@@ -294,7 +293,7 @@ $paginaActual = 'productos.php';
 // 3) HTML: include header + sidebar, contenido, include footer
 ```
 
-- **Login** (`index.php`): busca al administrador por `email` y guarda `$_SESSION['admin_id']` y `$_SESSION['admin_email']`. Acepta contraseñas hasheadas (`password_verify`) **y** en texto plano (`hash_equals`); esto último existe solo para los datos de ejemplo.
+- **Login** (`index.php`): busca al administrador por `email`, valida la contraseña exclusivamente con `password_verify()` y guarda `$_SESSION['admin_id']` y `$_SESSION['admin_email']` al iniciar sesión correctamente.
 - **Vistas dentro de un módulo:** `productos.php` usa `?vista=lista|nuevo|consultar|eliminar` para mostrar distintos formularios en la misma página; las acciones llegan por POST (`accion_nuevo`, `accion_eliminar`, `accion_consultar`).
 - **Mensajes:** variables `$error` y `$exito`, impresas con las clases CSS `mensaje-error` y `mensaje-ok`.
 - **Menú:** `includes/sidebar.php` tiene un arreglo `$items` (archivo => etiqueta). Para agregar un módulo, crea el `.php`, define `$paginaActual` con su nombre de archivo y añade la entrada al arreglo; así se resalta como activo.

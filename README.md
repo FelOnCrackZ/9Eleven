@@ -199,7 +199,7 @@ Datos de ejemplo incluidos: 1 administrador, 4 categorías (Bebidas, Snacks, Lá
 | una entrada | se borran sus líneas de `detalle_entradas` (CASCADE) |
 
 - **Las entradas de mercancía** se guardan en dos tablas, igual que las ventas: el encabezado en `entradas` y cada producto recibido en `detalle_entradas`, con el precio unitario del momento. Al registrar una entrada se suma la cantidad a `productos.stockActual` dentro de una transacción.
-- **Las contraseñas están en texto plano** en el script de ejemplo. Ver la advertencia de seguridad más abajo.
+- **Las contraseñas se almacenan mediante `password_hash()`**. El script `db_9eleven.sql` incluye el hash de la contraseña del administrador de prueba, no la contraseña original en texto plano.
 
 ---
 
@@ -247,7 +247,7 @@ Datos de ejemplo incluidos: 1 administrador, 4 categorías (Bebidas, Snacks, Lá
 
 7. **Probar la recuperación** desde «¿Olvidaste tu contraseña?» en el login. Ingresa el correo de prueba y abre el enlace recibido antes de que venza. Si la base ya existía, ejecuta una sola vez `migraciones/003_recuperacion_contrasena.sql` en phpMyAdmin antes de probar.
 
-8. **Iniciar sesión** con el administrador de prueba que crea el script: correo `admin@9eleven.com`. La contraseña está en la sentencia `INSERT INTO administrador` de `db_9eleven.sql`.
+8. **Iniciar sesión** con el administrador de prueba que crea el script: correo `admin@9eleven.com`. La contraseña de prueba corresponde al hash almacenado en `db_9eleven.sql`; el script no contiene la contraseña original en texto plano.
 
 ### Problemas comunes
 
@@ -336,7 +336,7 @@ $paginaActual = 'productos.php';
 // 3) HTML: include header + sidebar, contenido, include footer
 ```
 
-- **Login** (`index.php`): busca al administrador por `email` y guarda `$_SESSION['admin_id']` y `$_SESSION['admin_email']`. Acepta contraseñas hasheadas (`password_verify`) **y** en texto plano (`hash_equals`); esto último existe solo para los datos de ejemplo.
+- **Login** (`index.php`): busca al administrador por `email`, valida la contraseña exclusivamente con `password_verify()` y guarda `$_SESSION['admin_id']` y `$_SESSION['admin_email']` al iniciar sesión correctamente.
 - **Vistas dentro de un módulo:** `productos.php` usa `?vista=lista|nuevo|consultar|eliminar` para mostrar distintos formularios en la misma página; las acciones llegan por POST (`accion_nuevo`, `accion_eliminar`, `accion_consultar`).
 - **Mensajes:** variables `$error` y `$exito`, impresas con las clases CSS `mensaje-error` y `mensaje-ok`.
 - **Menú:** `includes/sidebar.php` tiene un arreglo `$items` (archivo => etiqueta). Para agregar un módulo, crea el `.php`, define `$paginaActual` con su nombre de archivo y añade la entrada al arreglo; así se resalta como activo.
