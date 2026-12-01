@@ -91,7 +91,9 @@ Estructura de archivos según el repositorio original:
 ├── cambiarContrasena.php   # Cambio de contraseña (pide email y contraseña actual)
 ├── alertaStock.php         # Alertas de stock (enlazado desde el menú)
 ├── cerrarSesion.php        # Cierre de sesión (enlazado desde el header)
-├── config.php              # Conexión PDO + helpers (se incluye en TODAS las páginas)
+├── config.php   
+├── config.local.example.php # Plantilla de credenciales (se copia como config.local.php)
+├── config.local.php        # Credenciales de cada equipo (NO se sube; está en .gitignore)           # Conexión PDO + helpers (se incluye en TODAS las páginas)
 ├── db_9eleven.sql          # Script de la base de datos
 ├── assets/
 │   ├── css/style.css       # Estilos
@@ -109,7 +111,7 @@ Estructura de archivos según el repositorio original:
 Se incluye al inicio de cada página y hace tres cosas:
 
 1. Inicia la sesión (`session_start()`).
-2. Crea la conexión `$pdo` (host `127.0.0.1`, base `db_9eleven`, usuario `root`, sin contraseña: los valores por defecto de XAMPP).
+2. 2. Lee las credenciales de `config.local.php` (archivo no versionado; plantilla en `config.local.example.php`) y crea la conexión `$pdo`. Si la conexión falla, muestra un mensaje genérico y registra el error real con `error_log()`.
 3. Define funciones auxiliares que debes usar en vez de reinventarlas:
 
 | Función | Para qué sirve |
@@ -195,9 +197,16 @@ Datos de ejemplo incluidos: 1 administrador, 4 categorías (Bebidas, Snacks, Lá
 3. **Crear la base de datos e importar el script:**
    - Abrir `http://localhost/phpmyadmin`.
    - Pestaña **Importar** → seleccionar `db_9eleven.sql`.
-   - Si phpMyAdmin pide una base primero, crea `db_9eleven` (cotejamiento `utf8mb4_unicode_ci`) y luego importa dentro de ella. El nombre debe coincidir con `DB_NAME` en `config.php`.
+   - Si phpMyAdmin pide una base primero, crea `db_9eleven` (cotejamiento `utf8mb4_unicode_ci`) y luego importa dentro de ella. El nombre debe coincidir con `db_name` en `config.local.php`.
 
-4. **Revisar la conexión.** `config.php` ya viene con los valores por defecto de XAMPP (`127.0.0.1`, base `db_9eleven`, usuario `root`, sin contraseña), así que normalmente no hay que tocar nada. Si tu MySQL tiene contraseña o usa otro puerto, edita las constantes `DB_*` al inicio del archivo.
+4. 4. **Configurar la conexión.** Copia la plantilla como `config.local.php` (este archivo no se sube al repositorio):
+
+   ```bash
+   copy config.local.example.php config.local.php     # Windows
+   cp config.local.example.php config.local.php       # Linux/macOS
+   ```
+
+   Los valores de la plantilla son los por defecto de XAMPP (`127.0.0.1`, base `db_9eleven`, usuario `root`, sin contraseña), así que normalmente no hay que cambiar nada. Si tu MySQL usa otro usuario o contraseña, edita `config.local.php`.
 
 5. **Abrir** `http://localhost/9eleven/`.
 
@@ -207,21 +216,15 @@ Datos de ejemplo incluidos: 1 administrador, 4 categorías (Bebidas, Snacks, Lá
 
 | Síntoma | Causa probable |
 |---------|----------------|
-| "Connection refused" / error PDO | MySQL no está iniciado o los datos de `config.php` son incorrectos. |
-| Caracteres raros (ñ, tildes) | Base o conexión sin `utf8mb4`. |
-| El correo de recuperación nunca llega | XAMPP no trae servidor de correo configurado. Ver issue de recuperación de contraseña. |
-| Página en blanco | Activar `display_errors` en `php.ini` en desarrollo. |
+| "No se pudo conectar con el sistema" | MySQL no está iniciado o los datos de `config.local.php` son incorrectos. El detalle técnico queda en el log de Apache (`xampp/apache/logs/error.log`). |
+| "El sistema no está configurado" | Falta `config.local.php`: cópialo desde `config.local.example.php`. |
 
 ---
 
 ## Limitaciones de seguridad conocidas
 
-Este es un proyecto académico pensado para correr **en local (XAMPP) con datos de ejemplo**. Antes de usarlo con datos reales o ponerlo en internet hay que resolver lo siguiente. Son tareas abiertas para quien continúe el proyecto (búscalas en los [issues](../../issues) con la etiqueta `security`):
+EEste es un proyecto académico pensado para correr **en local (XAMPP con datos de ejemplo)**. Antes de usarlo con datos reales o ponerlo en internet, revisa las tareas abiertas en los [issues](../../issues) con la etiqueta `security`.
 
-- Las contraseñas se guardan **en texto plano** (la columna `contrasena` guarda el valor tal cual). Deben guardarse con `password_hash()` y validarse con `password_verify()`.
-- El login acepta contraseñas en texto plano a propósito, para los datos de ejemplo. Basta con guardar hashes en la base y quitar esa rama del código.
-- No hay protección CSRF en los formularios ni `session_regenerate_id()` al iniciar sesión.
-- `cambiarContrasena.php` es pública y no limita intentos: permite probar contraseñas sin freno.
 - Si falla la conexión, `config.php` muestra el mensaje del error en pantalla, que puede revelar usuario y servidor.
 
 > La contraseña del administrador que trae `db_9eleven.sql` es **solo de prueba**. No la reutilicen en ningún otro sitio y cambienla si instalan el sistema en un servidor accesible desde internet.
@@ -236,7 +239,7 @@ El proyecto no necesita compilación: basta un servidor con PHP y MariaDB.
 
 1. Subir los archivos a `public_html/` (FTP o administrador de archivos).
 2. Crear base de datos y usuario en **MySQL Databases**; importar `db_9eleven.sql` desde phpMyAdmin.
-3. Crear `config.php` con las credenciales del hosting.
+3. Crear `config.local.php` (a partir de `config.local.example.php`) con las credenciales del hosting.
 4. Activar **HTTPS** (Let's Encrypt / SSL del hosting).
 5. Seleccionar **PHP 8.3** en el selector de versión.
 
