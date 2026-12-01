@@ -6,20 +6,25 @@
  */
 
 session_start();
+// ----------------------------------------------------
+// Configuración local (no versionada): ver config.local.example.php
+// ----------------------------------------------------
+$archivoLocal = __DIR__ . '/config.local.php';
+if (!file_exists($archivoLocal)) {
+    error_log('9Eleven: falta config.local.php (copia config.local.example.php).');
+    http_response_code(500);
+    die('El sistema no está configurado. Contacta al administrador.');
+}
+$config = require $archivoLocal;
 
 // ----------------------------------------------------
-// Conexión a la base de datos (XAMPP - MySQL/MariaDB)
+// Conexión a la base de datos
 // ----------------------------------------------------
-define('DB_HOST', '127.0.0.1');
-define('DB_NAME', 'db_9eleven');
-define('DB_USER', 'root');
-define('DB_PASS', '');
-
 try {
     $pdo = new PDO(
-        "mysql:host=" . DB_HOST . ";dbname=" . DB_NAME . ";charset=utf8mb4",
-        DB_USER,
-        DB_PASS,
+        "mysql:host=" . $config['db_host'] . ";dbname=" . $config['db_name'] . ";charset=utf8mb4",
+        $config['db_user'],
+        $config['db_pass'],
         [
             PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
@@ -27,8 +32,12 @@ try {
         ]
     );
 } catch (PDOException $e) {
-    die("Error de conexión a la base de datos: " . htmlspecialchars($e->getMessage()));
+    error_log('9Eleven - Error de conexión a la base de datos: ' . $e->getMessage());
+    http_response_code(500);
+    die('No se pudo conectar con el sistema en este momento. Inténtalo más tarde.');
 }
+unset($config);
+
 
 // ----------------------------------------------------
 // Helpers de autenticación
@@ -69,7 +78,6 @@ function formatoPesos($valor): string
 {
     return '$' . number_format((float)$valor, 0, ',', '.');
 }
-
 
 // ----------------------------------------------------
 // Protección CSRF (token por sesión)
