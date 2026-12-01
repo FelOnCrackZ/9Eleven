@@ -130,6 +130,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_login'])) {
             </div>
             <button type="submit" name="accion_login" class="btn btn-rojo btn-ancho">Log In</button>
         </form>
+
+        <div class="link-secundario">
+            <a href="solicitarRecuperacion.php">¿Olvidaste tu contraseña?</a>
+        </div>
     </div>
 
 </div>

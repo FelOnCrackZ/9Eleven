@@ -89,15 +89,22 @@ Estructura de archivos según el repositorio original:
 ├── ventas.php              # Módulo de ventas
 ├── reportes.php            # Módulo de reportes
 ├── cambiarContrasena.php   # Cambio de contraseña (pide email y contraseña actual)
+├── solicitarRecuperacion.php # Solicitud de enlace para recuperar contraseña
+├── restablecerContrasena.php # Formulario para cambiarla con token válido
 ├── alertaStock.php         # Alertas de stock (enlazado desde el menú)
 ├── cerrarSesion.php        # Cierre de sesión (formulario POST con CSRF desde el header)
 ├── config.local.example.php # Plantilla de credenciales (se copia como config.local.php)
-├── config.local.php        # Credenciales de cada equipo (NO se sube; está en .gitignore)           # Conexión PDO + helpers (se incluye en TODAS las páginas)
+├── config.local.php        # Credenciales locales (NO se sube; está en .gitignore)
+├── config.php              # Conexión PDO + helpers (se incluye en las páginas PHP)
+├── composer.json           # Dependencias PHP, incluida PHPMailer
 ├── db_9eleven.sql          # Script de la base de datos
+├── migraciones/
+│   └── 003_recuperacion_contrasena.sql # Tabla de tokens para bases existentes
 ├── assets/
 │   ├── css/style.css       # Estilos
 │   └── img/                # Imágenes
 └── includes/
+    ├── correoRecuperacion.php # Envío SMTP del enlace con PHPMailer
     ├── header.php          # Cabecera común
     ├── sidebar.php         # Menú lateral
     └── footer.php          # Pie de página
@@ -132,12 +139,32 @@ Motor: MariaDB. Script de creación e importación de datos de ejemplo: [`db_9el
 
 ### Modelo
 
-```
-administrador ──< ventas ──< detalle_ventas >── productos >── categorias
-                                                                  ^
-                                          proveedores ────────────┘
+```mermaid
+erDiagram
+    ADMINISTRADOR ||--o{ VENTAS : registra
+    VENTAS ||--|{ DETALLE_VENTAS : contiene
+    PRODUCTOS ||--o{ DETALLE_VENTAS : vendido_en
+    CATEGORIAS ||--o{ PRODUCTOS : clasifica
+    CATEGORIAS ||--o{ PROVEEDORES : clasifica
+    PROVEEDORES ||--o{ ENTRADAS : suministra
+    ADMINISTRADOR ||--o{ ENTRADAS : registra
+    ENTRADAS ||--|{ DETALLE_ENTRADAS : contiene
+    PRODUCTOS ||--o{ DETALLE_ENTRADAS : recibido_en
+    ADMINISTRADOR ||--o{ RECUPERACIONES_CONTRASENA : solicita
 
-                                          proveedores ──< entradas ──< detalle_entradas >── productos
+    ADMINISTRADOR {
+        int ID_Administrador PK
+        varchar email UK
+        varchar contrasena
+    }
+    RECUPERACIONES_CONTRASENA {
+        int ID_Recuperacion PK
+        int ID_Administrador FK
+        char token_hash UK
+        datetime creado_en
+        datetime expira_en
+        datetime usado_en
+    }
 ```
 
 | Tabla | Descripción | Campos principales |
@@ -150,6 +177,7 @@ administrador ──< ventas ──< detalle_ventas >── productos >── ca
 | `detalle_ventas` | Líneas de cada venta | `ID_Detalle` (PK), `ID_Venta` (FK), `ID_Producto` (FK), `cantidad`, `precioUnitario`, `subtotal` |
 | `entradas` | Encabezado de cada entrada de mercancía | `ID_Entrada` (PK), `fechaEntrada` (DATE), `totalEntrada`, `ID_Proveedor` (FK), `ID_Administrador` (FK) |
 | `detalle_entradas` | Líneas de cada entrada | `ID_Detalle` (PK), `ID_Entrada` (FK), `ID_Producto` (FK), `cantidad`, `precioUnitario`, `subtotal` |
+| `recuperaciones_contrasena` | Tokens de recuperación de un solo uso | `ID_Recuperacion` (PK), `ID_Administrador` (FK), `token_hash` (UNIQUE), `creado_en`, `expira_en`, `usado_en` |
 
 Datos de ejemplo incluidos: 1 administrador, 4 categorías (Bebidas, Snacks, Lácteos, Aseo), 3 productos, 2 proveedores y 1 venta.
 
@@ -180,7 +208,7 @@ Datos de ejemplo incluidos: 1 administrador, 4 categorías (Bebidas, Snacks, Lá
 ### Requisitos
 
 - [XAMPP](https://www.apachefriends.org/) con **PHP 8.3** y **MariaDB 10.11** (o cualquier stack Apache + PHP ≥ 8.1 + MySQL/MariaDB).
-- Git.
+- Git y [Composer](https://getcomposer.org/).
 
 ### Pasos
 
@@ -198,18 +226,28 @@ Datos de ejemplo incluidos: 1 administrador, 4 categorías (Bebidas, Snacks, Lá
    - Pestaña **Importar** → seleccionar `db_9eleven.sql`.
    - Si phpMyAdmin pide una base primero, crea `db_9eleven` (cotejamiento `utf8mb4_unicode_ci`) y luego importa dentro de ella. El nombre debe coincidir con `db_name` en `config.local.php`.
 
-4. 4. **Configurar la conexión.** Copia la plantilla como `config.local.php` (este archivo no se sube al repositorio):
+4. **Instalar las dependencias.** Desde la carpeta `9eleven`, ejecuta:
+
+   ```bash
+   composer install
+   ```
+
+   Composer instala PHPMailer en `vendor/`, que está excluido de Git.
+
+5. **Configurar la conexión y el correo.** Copia la plantilla como `config.local.php` (este archivo no se sube al repositorio):
 
    ```bash
    copy config.local.example.php config.local.php     # Windows
    cp config.local.example.php config.local.php       # Linux/macOS
    ```
 
-   Los valores de la plantilla son los por defecto de XAMPP (`127.0.0.1`, base `db_9eleven`, usuario `root`, sin contraseña), así que normalmente no hay que cambiar nada. Si tu MySQL usa otro usuario o contraseña, edita `config.local.php`.
+   Los valores de la base de datos son los por defecto de XAMPP (`127.0.0.1`, base `db_9eleven`, usuario `root`, sin contraseña). Edita también `app_base_url` si instalaste el proyecto en otra ruta y completa la sección `mail` con el host, puerto, cifrado, usuario y contraseña SMTP y el correo remitente. No compartas ni subas `config.local.php`.
 
-5. **Abrir** `http://localhost/9eleven/`.
+6. **Abrir** `http://localhost/9eleven/`.
 
-6. **Iniciar sesión** con el administrador de prueba que crea el script: correo `admin@9eleven.com`. La contraseña está en la sentencia `INSERT INTO administrador` de `db_9eleven.sql`.
+7. **Probar la recuperación** desde «¿Olvidaste tu contraseña?» en el login. Ingresa el correo de prueba y abre el enlace recibido antes de que venza. Si la base ya existía, ejecuta una sola vez `migraciones/003_recuperacion_contrasena.sql` en phpMyAdmin antes de probar.
+
+8. **Iniciar sesión** con el administrador de prueba que crea el script: correo `admin@9eleven.com`. La contraseña está en la sentencia `INSERT INTO administrador` de `db_9eleven.sql`.
 
 ### Problemas comunes
 
@@ -343,7 +381,8 @@ git push origin feature/nombre-corto
 | Categorías | Crear, consultar y eliminar (por nombre). Muestra cuántos productos tiene cada una. **No se puede editar** y permite nombres duplicados. |
 | Proveedores | Crear, consultar y eliminar (por nombre). **No se puede editar.** No se relacionan con productos ni con compras: solo guardan empresa, contacto, teléfono y categoría. |
 | Reportes | Solo 1 de los 4 reportes pedidos: **productos más vendidos** (con filtro), más dos indicadores del mes. Faltan movimientos de inventario, stock bajo y valor del inventario. |
-| Cambiar contraseña | Pública; pide email, contraseña actual y la nueva (mínimo 6 caracteres) y guarda con `password_hash`. **Cambia, no recupera:** si se olvida la clave, no hay forma de restablecerla. |
+| Cambiar contraseña | Requiere sesión; pide email, contraseña actual y la nueva (mínimo 6 caracteres) y guarda con `password_hash`. |
+| Recuperar contraseña | `solicitarRecuperacion.php` envía un enlace por SMTP; `restablecerContrasena.php` acepta tokens vigentes de un solo uso y guarda la clave con `password_hash`. |
 | Cerrar sesión | `cerrarSesion.php` solo acepta peticiones POST con token CSRF válido; el botón *Log Out* del header es un formulario. Vacía `$_SESSION`, borra la cookie de sesión del navegador, destruye la sesión y redirige al login. |
 ### Pendientes principales
 

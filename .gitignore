@@ -4,5 +4,5 @@ Thumbs.db
 .idea/
 *.log
 .env
-
 config.local.php
+/vendor/

@@ -10,10 +10,15 @@ session_start();
 // ----------------------------------------------------
 // Conexión a la base de datos (XAMPP - MySQL/MariaDB)
 // ----------------------------------------------------
-define('DB_HOST', '127.0.0.1');
-define('DB_NAME', 'db_9eleven');
-define('DB_USER', 'root');
-define('DB_PASS', '');
+$archivoConfiguracion = __DIR__ . '/config.local.php';
+$configLocal = is_file($archivoConfiguracion)
+    ? require $archivoConfiguracion
+    : require __DIR__ . '/config.local.example.php';
+
+define('DB_HOST', $configLocal['db_host'] ?? '127.0.0.1');
+define('DB_NAME', $configLocal['db_name'] ?? 'db_9eleven');
+define('DB_USER', $configLocal['db_user'] ?? 'root');
+define('DB_PASS', $configLocal['db_pass'] ?? '');
 
 try {
     $pdo = new PDO(
