@@ -14,10 +14,16 @@ $categorias = $pdo->query("SELECT * FROM categorias ORDER BY nombreCategoria")->
 // ----------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_nuevo'])) 
 {
+    if (!csrfValido()) {
+        $error = 'Token de seguridad inválido. Recarga la página e inténtalo de nuevo.';
+        $vista = 'nuevo';
+    } else {
     $nombreEmpresa = trim($_POST['nombre_proveedor'] ?? '');
     $contacto      = trim($_POST['contacto'] ?? '');
     $telefono      = trim($_POST['telefono'] ?? '');
-    $idCategoria   = $_POST['categoria'] ?: null;
+    $categoriaRaw = $_POST['categoria'] ?? '';
+    $idCategoria = null;
+    $categoriaValida = is_string($categoriaRaw);
 
     if ($nombreEmpresa === '') 
     {
@@ -36,20 +42,51 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_nuevo']))
         $vista = 'lista';
     }
 }
-
+}
 //-----------------------------------------------------
 // ACCION: Editar proveedor
 //-----------------------------------------------------
 if($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_editar']))
-    {
+{
+    if (!csrfValido()) {
+        $error = 'Token de seguridad inválido. Recarga la página e inténtalo de nuevo.';
+        $vista = 'editar';
+    } else {
         $idProveedor = (int)($_POST['id_proveedor'] ?? 0);
+        if ($idProveedor <= 0) {
+        $error = 'Identificador de proveedor no válido.';
+        $vista = 'lista';
+}
         $nombreEmpresa = trim($_POST['nombre_proveedor']?? '');
         $contacto = trim($_POST['contacto']?? '');
         $telefono = trim($_POST['telefono']?? '');
-        $idCategoria = $_POST['categoria'] ?: null;
+        $categoriaRaw = $_POST['categoria'] ?? '';
+$idCategoria = null;
+$categoriaValida = is_string($categoriaRaw);
+
+if ($categoriaValida && $categoriaRaw !== '') {
+    $idCategoria = filter_var($categoriaRaw, FILTER_VALIDATE_INT);
+
+    if ($idCategoria === false || $idCategoria <= 0) {
+        $categoriaValida = false;
+    } else {
+        $stmtCategoria = $pdo->prepare(
+            "SELECT COUNT(*) FROM categorias WHERE ID_Categoria = ?"
+        );
+        $stmtCategoria->execute([$idCategoria]);
+
+        if (!$stmtCategoria->fetchColumn()) {
+            $categoriaValida = false;
+        }
+    }
+}
         if ($nombreEmpresa === '')
         {
             $error = 'el nombre del proveedor es obligatorio';
+            $vista = 'editar';
+            $_GET['id'] = $idProveedor;
+        } elseif (!$categoriaValida) {
+            $error = 'La categoría seleccionada no es válida.';
             $vista = 'editar';
             $_GET['id'] = $idProveedor;
         } elseif($telefono !== '' && !preg_match('/^[0-9\+\-\(\)\s]{7,20}$/', $telefono))
@@ -69,6 +106,7 @@ if($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_editar']))
         }
 
     }
+}
 // ----------------------------------------------------
 // ACCIÓN: Eliminar proveedor
 // ----------------------------------------------------
@@ -108,11 +146,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_eliminar'])) {
 $filtroEmpresa = '';
 $filtroCategoria = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_consultar'])) {
+        if (!csrfValido()) {
+        $error = 'Token de seguridad inválido. Recarga la página e inténtalo de nuevo.';
+        $vista = 'consultar';
+    } else {
     $filtroEmpresa = trim($_POST['nombre_empresa_consultar'] ?? '');
     $filtroCategoria = trim($_POST['categoria_consultar'] ?? '');
     $vista = 'lista';
 }
-
+}
 // ----------------------------------------------------
 // Listado de proveedores
 // ----------------------------------------------------
@@ -169,6 +211,7 @@ $proveedores = $stmt->fetchAll();
                 <div class="form-box" style="margin:15px auto;">
                     <h2>Nuevo proveedor</h2>
                     <form method="POST" action="proveedores.php">
+                        <?= csrfCampo() ?>
                         <div class="form-grupo">
                             <label for="nombre_proveedor">Nombre proveedor *</label>
                             <input type="text" id="nombre_proveedor" name="nombre_proveedor" required>
@@ -212,6 +255,7 @@ $proveedores = $stmt->fetchAll();
                 <div class="form-box" style="margin:15px auto;">
                     <h2>Editar proveedor</h2>
                     <form method="POST" action="proveedores.php">
+                        <?= csrfCampo() ?>
                         <input type="hidden" name="id_proveedor" value="<?= $provEditar['ID_Proveedor'] ?>">
                         <div class="form-grupo">
                             <label for="nombre_proveedor">Nombre proveedor *</label>
@@ -248,6 +292,7 @@ $proveedores = $stmt->fetchAll();
                 <div class="form-box" style="margin:15px auto;">
                     <h2>Consultar proveedor</h2>
                     <form method="POST" action="proveedores.php">
+                        <?= csrfCampo() ?>
                         <div class="form-grupo">
                             <label for="nombre_empresa_consultar">Nombre empresa</label>
                             <input type="text" id="nombre_empresa_consultar" name="nombre_empresa_consultar">

@@ -70,25 +70,54 @@ function formatoPesos($valor): string
     return '$' . number_format((float)$valor, 0, ',', '.');
 }
 
+
 // ----------------------------------------------------
 // Protección CSRF (token por sesión)
 // ----------------------------------------------------
 
-function csrfToken(): string
+/**
+ * Genera un token CSRF seguro y lo almacena en la sesión.
+ */
+function generarTokenCsrf(): string
 {
     if (empty($_SESSION['csrf_token'])) {
         $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
     }
+
     return $_SESSION['csrf_token'];
 }
 
-function csrfCampo(): string
-{
-    return '<input type="hidden" name="csrf_token" value="' . h(csrfToken()) . '">';
-}
-
-function csrfValido(): bool
+/**
+ * Valida el token CSRF recibido mediante POST.
+ */
+function validarTokenCsrf(): bool
 {
     return isset($_POST['csrf_token'], $_SESSION['csrf_token'])
-        && hash_equals($_SESSION['csrf_token'], (string)$_POST['csrf_token']);
+        && hash_equals($_SESSION['csrf_token'], (string) $_POST['csrf_token']);
+}
+
+/**
+ * Devuelve el token CSRF actual.
+ * Se conserva por compatibilidad con el código existente.
+ */
+function csrfToken(): string
+{
+    return generarTokenCsrf();
+}
+
+/**
+ * Genera el campo oculto para formularios.
+ */
+function csrfCampo(): string
+{
+    return '<input type="hidden" name="csrf_token" value="' . h(generarTokenCsrf()) . '">';
+}
+
+/**
+ * Valida el token CSRF.
+ * Se conserva por compatibilidad con el código existente.
+ */
+function csrfValido(): bool
+{
+    return validarTokenCsrf();
 }

@@ -11,6 +11,11 @@ $error = '';
 $exito = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_cambiar'])) {
+
+    if (!csrfValido()) {
+        $error = 'Token de seguridad inválido. Recarga la página e inténtalo de nuevo.';
+    } else {
+
     $email          = trim($_POST['email'] ?? '');
     $claveActual    = $_POST['clave_actual'] ?? '';
     $claveNueva     = $_POST['clave_nueva'] ?? '';
@@ -86,6 +91,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_cambiar'])) {
         unset($registro);
     }
 }
+}
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -119,6 +125,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_cambiar'])) {
         <?php endif; ?>
 
         <form method="POST" action="cambiarContrasena.php">
+            <?= csrfCampo() ?>
             <div class="form-grupo">
                 <label for="email">Email</label>
                 <input type="email" id="email" name="email" required>
