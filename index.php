@@ -13,13 +13,16 @@ const TIEMPO_BLOQUEO_SEGUNDOS = 300; // 5 minutos
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_login'])) {
+    if (!validarTokenCsrf()) {
+        $error = 'Solicitud no válida. Actualiza la página e inténtalo nuevamente.';
+    } else {
     $email = trim($_POST['email'] ?? '');
     $clave =$_POST['contrasena'] ?? '';
     $ip    =$_SERVER['REMOTE_ADDR'] ?? 'unknown';
 
     if ($email === '' || $clave === '') {$error = 'Debes ingresar email y contraseña.';
     } else {
-        $claveControl = 'login_' . hash('sha256', strtolower($email) . '\vert{}' .$ip);
+        $claveControl = 'login_' . hash('sha256', strtolower($email) . '|' . $ip);
 
         if (!isset($_SESSION['control_intentos'][$claveControl])) {
             $_SESSION['control_intentos'][$claveControl] = [
@@ -55,8 +58,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_login'])) {
                 // Reiniciar contador tras acceso exitoso
                 unset($_SESSION['control_intentos'][$claveControl]);
 
-                $_SESSION['admin_id']    =$admin['ID_Administrador'];
-                $_SESSION['admin_email'] =$admin['email'];
+                // Regenerar el ID de sesión para prevenir Session Fixation
+                session_regenerate_id(true);
+
+                // Establecer datos de la sesión autenticada
+                $_SESSION['admin_id']    = $admin['ID_Administrador'];
+                $_SESSION['admin_email'] = $admin['email'];
+
+                // Redirigir al dashboard
                 header('Location: dashboard.php');
                 exit;
             } else {
@@ -73,7 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_login'])) {
         unset($registro);
     }
 }
-?>
+}?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -110,6 +119,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_login'])) {
         <?php endif; ?>
 
         <form method="POST" action="index.php#login">
+            <?= csrfCampo() ?>
             <div class="form-grupo">
                 <label for="email">Email</label>
                 <input type="email" id="email" name="email" required autofocus>
