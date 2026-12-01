@@ -286,6 +286,22 @@ CREATE TABLE IF NOT EXISTS `detalle_entradas` (
   CONSTRAINT `fk_dentrada_prod` FOREIGN KEY (`ID_Producto`) REFERENCES `productos` (`ID_Producto`) ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Estructura para recuperar contraseñas (issue #13).
+-- Solo se guarda el hash SHA-256 del token; el token original se envía por correo.
+CREATE TABLE IF NOT EXISTS `recuperaciones_contrasena` (
+  `ID_Recuperacion` int(11) NOT NULL AUTO_INCREMENT,
+  `ID_Administrador` int(11) NOT NULL,
+  `token_hash` char(64) NOT NULL,
+  `creado_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `expira_en` datetime NOT NULL,
+  `usado_en` datetime DEFAULT NULL,
+  PRIMARY KEY (`ID_Recuperacion`),
+  UNIQUE KEY `uq_recuperacion_token_hash` (`token_hash`),
+  KEY `idx_recuperacion_admin` (`ID_Administrador`),
+  CONSTRAINT `fk_recuperacion_admin` FOREIGN KEY (`ID_Administrador`)
+    REFERENCES `administrador` (`ID_Administrador`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
