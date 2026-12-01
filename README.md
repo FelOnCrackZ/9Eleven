@@ -90,8 +90,7 @@ Estructura de archivos según el repositorio original:
 ├── reportes.php            # Módulo de reportes
 ├── cambiarContrasena.php   # Cambio de contraseña (pide email y contraseña actual)
 ├── alertaStock.php         # Alertas de stock (enlazado desde el menú)
-├── cerrarSesion.php        # Cierre de sesión (enlazado desde el header)
-├── config.php   
+├── cerrarSesion.php        # Cierre de sesión (formulario POST con CSRF desde el header)
 ├── config.local.example.php # Plantilla de credenciales (se copia como config.local.php)
 ├── config.local.php        # Credenciales de cada equipo (NO se sube; está en .gitignore)           # Conexión PDO + helpers (se incluye en TODAS las páginas)
 ├── db_9eleven.sql          # Script de la base de datos
@@ -345,8 +344,7 @@ git push origin feature/nombre-corto
 | Proveedores | Crear, consultar y eliminar (por nombre). **No se puede editar.** No se relacionan con productos ni con compras: solo guardan empresa, contacto, teléfono y categoría. |
 | Reportes | Solo 1 de los 4 reportes pedidos: **productos más vendidos** (con filtro), más dos indicadores del mes. Faltan movimientos de inventario, stock bajo y valor del inventario. |
 | Cambiar contraseña | Pública; pide email, contraseña actual y la nueva (mínimo 6 caracteres) y guarda con `password_hash`. **Cambia, no recupera:** si se olvida la clave, no hay forma de restablecerla. |
-| Cerrar sesión | `cerrarSesion.php` vacía `$_SESSION`, destruye la sesión y redirige al login. No borra la cookie de sesión y se activa con un simple enlace (GET). |
-
+| Cerrar sesión | `cerrarSesion.php` solo acepta peticiones POST con token CSRF válido; el botón *Log Out* del header es un formulario. Vacía `$_SESSION`, borra la cookie de sesión del navegador, destruye la sesión y redirige al login. |
 ### Pendientes principales
 
 El documento de revisión de requerimientos aprobó el alcance pero dejó **tres hallazgos pendientes**; al revisar el código se sumaron otros. Los principales:
