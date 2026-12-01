@@ -17,6 +17,10 @@ $categorias = $pdo->query("SELECT * FROM categorias ORDER BY nombreCategoria")->
 // ----------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_nuevo'])) 
 {
+    if (!validarTokenCsrf()) {
+        $error = 'Token de seguridad inválido. Recarga la página e inténtalo de nuevo.';
+        $vista = 'nuevo';
+    } else {
     $codigo       = trim($_POST['codigo'] ?? '');
     $nombre       = trim($_POST['nombre'] ?? '');
     $idCategoria  = $_POST['categoria'] ?: null;
@@ -55,6 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_nuevo']))
         }
     }
 }
+}
 
 //-----------------------------------------------------
 //ACCION: Editar producto
@@ -62,6 +67,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_nuevo']))
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_editar'])) 
 {
+    if (!validarTokenCsrf()) {
+        $error = 'Token de seguridad inválido. Recarga la página e inténtalo de nuevo.';
+        $vista = 'editar';
+    } else {
     $codigoOriginal = $_POST['codigo_original'] ?? '';
     $codigo       = trim($_POST['codigo'] ?? '');
     $nombre       = trim($_POST['nombre'] ?? '');
@@ -104,7 +113,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_editar']))
         }
     }
 }
-
+}
 // ----------------------------------------------------
 // ACCIÓN: Eliminar producto
 // ----------------------------------------------------
@@ -172,9 +181,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_estado'])) {
 $filtroNombre = '';
 $filtroCategoria = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_consultar'])) {
-    $filtroNombre = trim($_POST['nombre_consultar'] ?? '');
-    $filtroCategoria = trim($_POST['categoria_consultar'] ?? '');
-    $vista = 'lista';
+
+    if (!csrfValido()) {
+        $error = 'Token de seguridad inválido. Recarga la página e inténtalo de nuevo.';
+        $vista = 'lista';
+    } else {
+        $filtroNombre = trim($_POST['nombre_consultar'] ?? '');
+        $filtroCategoria = trim($_POST['categoria_consultar'] ?? '');
+        $vista = 'lista';
+    }
 }
 
 //-----------------------------------------------------
@@ -258,6 +273,7 @@ $productos = $stmt->fetchAll();
             <div class="form-box">
                 <h2>Información general</h2>
                 <form method="POST" action="productos.php">
+                    <?= csrfCampo() ?>
                     <div class="form-grupo">
                         <label for="nombre">Nombre producto</label>
                         <input type="text" id="nombre" name="nombre" required>
@@ -311,6 +327,7 @@ $productos = $stmt->fetchAll();
             <div class="form-box">
                 <h2>Editar producto</h2>
                 <form method="POST" action="productos.php">
+                    <?= csrfCampo() ?>
                     <input type="hidden" name="codigo_original" value="<?= h($productoEditar['codigoProducto']) ?>">
                     
                     <div class="form-grupo">
@@ -366,6 +383,7 @@ $productos = $stmt->fetchAll();
             <div class="form-box">
                 <h2>Consultar producto</h2>
                 <form method="POST" action="productos.php">
+                    <?= csrfCampo() ?>
                     <div class="form-grupo">
                         <label for="nombre_consultar">Nombre producto</label>
                         <input type="text" id="nombre_consultar" name="nombre_consultar">

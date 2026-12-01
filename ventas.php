@@ -80,13 +80,17 @@ $filasFormulario = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_nueva'])) {
     $vista = 'nueva';
 
-    $txt = function ($v): string {
-        return is_scalar($v) ? trim((string)$v) : '';
-    };
+    if (!csrfValido()) {
+        $error = 'Token de seguridad inválido. Recarga la página e inténtalo de nuevo.';
+    } else {
 
-    $fecha      = $txt($_POST['fecha'] ?? '');
-    $ids        = is_array($_POST['producto'] ?? null) ? $_POST['producto'] : [];
-    $cantidades = is_array($_POST['cantidad'] ?? null) ? $_POST['cantidad'] : [];
+        $txt = function ($v): string {
+            return is_scalar($v) ? trim((string)$v) : '';
+        };
+
+        $fecha      = $txt($_POST['fecha'] ?? '');
+        $ids        = is_array($_POST['producto'] ?? null) ? $_POST['producto'] : [];
+        $cantidades = is_array($_POST['cantidad'] ?? null) ? $_POST['cantidad'] : [];
 
     // Arma la lista de líneas ignorando filas completamente vacías
     $lineas = [];
@@ -100,11 +104,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_nueva'])) {
         $filasFormulario[] = ['producto' => $idProdInt, 'cantidad' => $cantTxt];
     }
 
-    if (!csrfValido()) {
-        $error = 'Token de seguridad inválido. Recarga la página e inténtalo de nuevo.';
-    } else {
-        $fechaObj    = DateTime::createFromFormat('Y-m-d', $fecha);
-        $fechaValida = $fechaObj && $fechaObj->format('Y-m-d') === $fecha;
+    $fechaObj = DateTime::createFromFormat('Y-m-d', $fecha);
+    $fechaValida = $fechaObj && $fechaObj->format('Y-m-d') === $fecha;
 
         // Agrupa cantidades por producto por si se repite el mismo producto en distintas líneas
         $cantidadesPorProducto = [];

@@ -12,6 +12,10 @@ $vista = $_GET['vista'] ?? 'lista';
 // ----------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_nueva'])) 
 {
+    if (!validarTokenCsrf()) {
+        $error = 'Token de seguridad inválido. Recarga la página e inténtalo de nuevo.';
+        $vista = 'nueva';
+    } else {
     $nombre = trim($_POST['nombre'] ?? '');
 
     if ($nombre === '') 
@@ -36,6 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_nueva']))
             $vista = 'lista';
         }
     }
+}
 }
 // ----------------------------------------------------
 // ACCIÓN: Eliminar categoría
@@ -98,6 +103,10 @@ if ($vista === 'editar' && isset($_GET['id']))
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_editar'])) 
 {
+    if (!validarTokenCsrf()) {
+        $error = 'Token de seguridad inválido. Recarga la página e inténtalo de nuevo.';
+        $vista = 'editar';
+    } else {
     $idCategoria = (int)($_POST['id_categoria'] ?? 0);
     $nombre = trim($_POST['nombre'] ?? '');
 
@@ -126,14 +135,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_editar']))
         }
     }
 }
-
+}
 // ----------------------------------------------------
 // ACCIÓN: Consultar (filtro de búsqueda)
 // ----------------------------------------------------
 $filtroNombre = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_consultar'])) {
-    $filtroNombre = trim($_POST['nombre_consultar'] ?? '');
-    $vista = 'lista';
+
+    if (!csrfValido()) {
+        $error = 'Token de seguridad inválido. Recarga la página e inténtalo de nuevo.';
+        $vista = 'lista';
+    } else {
+        $filtroNombre = trim($_POST['nombre_consultar'] ?? '');
+        $vista = 'lista';
+    }
 }
 
 // ----------------------------------------------------
@@ -188,6 +203,7 @@ $categorias = $stmt->fetchAll();
                 <div class="form-box" style="margin:15px auto;">
                     <h2>Nueva categoría</h2>
                     <form method="POST" action="categorias.php">
+                        <?= csrfCampo() ?>
                         <div class="form-grupo">
                             <label for="nombre">Nombre</label>
                             <input type="text" id="nombre" name="nombre" placeholder="Ej: Bebidas, Snacks, Lácteos..." required>
@@ -204,6 +220,7 @@ $categorias = $stmt->fetchAll();
                 <div class="form-box" style="margin:15px auto;">
                     <h2>Editar categoría</h2>
                     <form method="POST" action="categorias.php">
+                        <?= csrfCampo() ?>
                         <input type="hidden" name="id_categoria" value="<?= $categoriaEditar['ID_Categoria'] ?>">
                         <div class="form-grupo">
                             <label for="nombre">Nombre</label>
@@ -220,6 +237,7 @@ $categorias = $stmt->fetchAll();
                 <div class="form-box" style="margin:15px auto;">
                     <h2>Consultar categoría</h2>
                     <form method="POST" action="categorias.php">
+                        <?= csrfCampo() ?>
                         <div class="form-grupo">
                             <label for="nombre_consultar">Nombre categoría</label>
                             <input type="text" id="nombre_consultar" name="nombre_consultar">
