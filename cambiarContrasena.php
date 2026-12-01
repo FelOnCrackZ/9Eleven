@@ -61,11 +61,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion_cambiar'])) {
             $claveValida   = false;
 
             if ($emailCoincide) {
-                if (password_get_info($admin['contrasena'])['algo'] !== null) {
-                    $claveValida = password_verify($claveActual, $admin['contrasena']);
-                } else {
-                    $claveValida = hash_equals($admin['contrasena'], $claveActual);
-                }
+            $claveValida = password_verify($claveActual, $admin['contrasena']);
             }
 
             if (!$emailCoincide || !$claveValida) {
