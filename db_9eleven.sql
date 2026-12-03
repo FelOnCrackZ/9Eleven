@@ -40,7 +40,7 @@ CREATE TABLE `administrador` (
 --
 
 INSERT INTO `administrador` (`ID_Administrador`, `email`, `contrasena`) VALUES
-(1, 'admin@9eleven.com', 'neineleven9e@dmin');
+(1, 'admin@9eleven.com', '$2y$10$JS3z.ZWR3keOnCtpoFHB.upzrZnfRsOSeTnAs5C5mGPyjCZeWRMZ6');
 
 -- --------------------------------------------------------
 
@@ -172,6 +172,7 @@ ALTER TABLE `administrador`
 --
 ALTER TABLE `categorias`
   ADD PRIMARY KEY (`ID_Categoria`);
+  ADD UNIQUE KEY `nombreCategoria` (`nombreCategoria`);
 
 --
 -- Indices de la tabla `productos`
@@ -253,6 +254,53 @@ ALTER TABLE `ventas`
 ALTER TABLE `detalle_ventas`
   ADD CONSTRAINT `fk_detalle_venta` FOREIGN KEY (`ID_Venta`) REFERENCES `ventas` (`ID_Venta`) ON DELETE CASCADE ON UPDATE CASCADE,
   ADD CONSTRAINT `fk_detalle_prod` FOREIGN KEY (`ID_Producto`) REFERENCES `productos` (`ID_Producto`) ON UPDATE CASCADE;
+
+--
+-- Estructura de tablas para `entradas` y `detalle_entradas` (issue #7)
+--
+
+CREATE TABLE IF NOT EXISTS `entradas` (
+  `ID_Entrada` int(11) NOT NULL AUTO_INCREMENT,
+  `fechaEntrada` date NOT NULL,
+  `totalEntrada` double NOT NULL DEFAULT 0,
+  `ID_Proveedor` int(11) DEFAULT NULL,
+  `ID_Administrador` int(11) NOT NULL,
+  PRIMARY KEY (`ID_Entrada`),
+  KEY `fk_entrada_prov` (`ID_Proveedor`),
+  KEY `fk_entrada_admin` (`ID_Administrador`),
+  CONSTRAINT `fk_entrada_prov` FOREIGN KEY (`ID_Proveedor`) REFERENCES `proveedores` (`ID_Proveedor`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `fk_entrada_admin` FOREIGN KEY (`ID_Administrador`) REFERENCES `administrador` (`ID_Administrador`) ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `detalle_entradas` (
+  `ID_Detalle` int(11) NOT NULL AUTO_INCREMENT,
+  `ID_Entrada` int(11) NOT NULL,
+  `ID_Producto` int(11) NOT NULL,
+  `cantidad` int(11) NOT NULL DEFAULT 1,
+  `precioUnitario` double NOT NULL DEFAULT 0,
+  `subtotal` double NOT NULL DEFAULT 0,
+  PRIMARY KEY (`ID_Detalle`),
+  KEY `fk_dentrada_entrada` (`ID_Entrada`),
+  KEY `fk_dentrada_prod` (`ID_Producto`),
+  CONSTRAINT `fk_dentrada_entrada` FOREIGN KEY (`ID_Entrada`) REFERENCES `entradas` (`ID_Entrada`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_dentrada_prod` FOREIGN KEY (`ID_Producto`) REFERENCES `productos` (`ID_Producto`) ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Estructura para recuperar contraseñas (issue #13).
+-- Solo se guarda el hash SHA-256 del token; el token original se envía por correo.
+CREATE TABLE IF NOT EXISTS `recuperaciones_contrasena` (
+  `ID_Recuperacion` int(11) NOT NULL AUTO_INCREMENT,
+  `ID_Administrador` int(11) NOT NULL,
+  `token_hash` char(64) NOT NULL,
+  `creado_en` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `expira_en` datetime NOT NULL,
+  `usado_en` datetime DEFAULT NULL,
+  PRIMARY KEY (`ID_Recuperacion`),
+  UNIQUE KEY `uq_recuperacion_token_hash` (`token_hash`),
+  KEY `idx_recuperacion_admin` (`ID_Administrador`),
+  CONSTRAINT `fk_recuperacion_admin` FOREIGN KEY (`ID_Administrador`)
+    REFERENCES `administrador` (`ID_Administrador`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 COMMIT;
 

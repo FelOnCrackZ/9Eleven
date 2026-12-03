@@ -10,10 +10,15 @@ session_start();
 // ----------------------------------------------------
 // Conexión a la base de datos (XAMPP - MySQL/MariaDB)
 // ----------------------------------------------------
-define('DB_HOST', '127.0.0.1');
-define('DB_NAME', 'db_9eleven');
-define('DB_USER', 'root');
-define('DB_PASS', '');
+$archivoConfiguracion = __DIR__ . '/config.local.php';
+$configLocal = is_file($archivoConfiguracion)
+    ? require $archivoConfiguracion
+    : require __DIR__ . '/config.local.example.php';
+
+define('DB_HOST', $configLocal['db_host'] ?? '127.0.0.1');
+define('DB_NAME', $configLocal['db_name'] ?? 'db_9eleven');
+define('DB_USER', $configLocal['db_user'] ?? 'root');
+define('DB_PASS', $configLocal['db_pass'] ?? '');
 
 try {
     $pdo = new PDO(
@@ -68,4 +73,55 @@ function h(?string $valor): string
 function formatoPesos($valor): string
 {
     return '$' . number_format((float)$valor, 0, ',', '.');
+}
+
+// ----------------------------------------------------
+// Protección CSRF (token por sesión)
+// ----------------------------------------------------
+
+/**
+ * Genera un token CSRF seguro y lo almacena en la sesión.
+ */
+function generarTokenCsrf(): string
+{
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+
+    return $_SESSION['csrf_token'];
+}
+
+/**
+ * Valida el token CSRF recibido mediante POST.
+ */
+function validarTokenCsrf(): bool
+{
+    return isset($_POST['csrf_token'], $_SESSION['csrf_token'])
+        && hash_equals($_SESSION['csrf_token'], (string) $_POST['csrf_token']);
+}
+
+/**
+ * Devuelve el token CSRF actual.
+ * Se conserva por compatibilidad con el código existente.
+ */
+function csrfToken(): string
+{
+    return generarTokenCsrf();
+}
+
+/**
+ * Genera el campo oculto para formularios.
+ */
+function csrfCampo(): string
+{
+    return '<input type="hidden" name="csrf_token" value="' . h(generarTokenCsrf()) . '">';
+}
+
+/**
+ * Valida el token CSRF.
+ * Se conserva por compatibilidad con el código existente.
+ */
+function csrfValido(): bool
+{
+    return validarTokenCsrf();
 }

@@ -85,17 +85,26 @@ Estructura de archivos según el repositorio original:
 ├── productos.php           # Módulo de productos
 ├── categorias.php          # Módulo de categorías
 ├── proveedores.php         # Módulo de proveedores
+├── entradas.php            # Entradas de mercancía (historial y registro)
 ├── ventas.php              # Módulo de ventas
 ├── reportes.php            # Módulo de reportes
 ├── cambiarContrasena.php   # Cambio de contraseña (pide email y contraseña actual)
+├── solicitarRecuperacion.php # Solicitud de enlace para recuperar contraseña
+├── restablecerContrasena.php # Formulario para cambiarla con token válido
 ├── alertaStock.php         # Alertas de stock (enlazado desde el menú)
-├── cerrarSesion.php        # Cierre de sesión (enlazado desde el header)
-├── config.php              # Conexión PDO + helpers (se incluye en TODAS las páginas)
+├── cerrarSesion.php        # Cierre de sesión (formulario POST con CSRF desde el header)
+├── config.local.example.php # Plantilla de credenciales (se copia como config.local.php)
+├── config.local.php        # Credenciales locales (NO se sube; está en .gitignore)
+├── config.php              # Conexión PDO + helpers (se incluye en las páginas PHP)
+├── composer.json           # Dependencias PHP, incluida PHPMailer
 ├── db_9eleven.sql          # Script de la base de datos
+├── migraciones/
+│   └── 003_recuperacion_contrasena.sql # Tabla de tokens para bases existentes
 ├── assets/
 │   ├── css/style.css       # Estilos
 │   └── img/                # Imágenes
 └── includes/
+    ├── correoRecuperacion.php # Envío SMTP del enlace con PHPMailer
     ├── header.php          # Cabecera común
     ├── sidebar.php         # Menú lateral
     └── footer.php          # Pie de página
@@ -108,7 +117,7 @@ Estructura de archivos según el repositorio original:
 Se incluye al inicio de cada página y hace tres cosas:
 
 1. Inicia la sesión (`session_start()`).
-2. Crea la conexión `$pdo` (host `127.0.0.1`, base `db_9eleven`, usuario `root`, sin contraseña: los valores por defecto de XAMPP).
+2. 2. Lee las credenciales de `config.local.php` (archivo no versionado; plantilla en `config.local.example.php`) y crea la conexión `$pdo`. Si la conexión falla, muestra un mensaje genérico y registra el error real con `error_log()`.
 3. Define funciones auxiliares que debes usar en vez de reinventarlas:
 
 | Función | Para qué sirve |
@@ -130,10 +139,32 @@ Motor: MariaDB. Script de creación e importación de datos de ejemplo: [`db_9el
 
 ### Modelo
 
-```
-administrador ──< ventas ──< detalle_ventas >── productos >── categorias
-                                                                  ^
-                                          proveedores ────────────┘
+```mermaid
+erDiagram
+    ADMINISTRADOR ||--o{ VENTAS : registra
+    VENTAS ||--|{ DETALLE_VENTAS : contiene
+    PRODUCTOS ||--o{ DETALLE_VENTAS : vendido_en
+    CATEGORIAS ||--o{ PRODUCTOS : clasifica
+    CATEGORIAS ||--o{ PROVEEDORES : clasifica
+    PROVEEDORES ||--o{ ENTRADAS : suministra
+    ADMINISTRADOR ||--o{ ENTRADAS : registra
+    ENTRADAS ||--|{ DETALLE_ENTRADAS : contiene
+    PRODUCTOS ||--o{ DETALLE_ENTRADAS : recibido_en
+    ADMINISTRADOR ||--o{ RECUPERACIONES_CONTRASENA : solicita
+
+    ADMINISTRADOR {
+        int ID_Administrador PK
+        varchar email UK
+        varchar contrasena
+    }
+    RECUPERACIONES_CONTRASENA {
+        int ID_Recuperacion PK
+        int ID_Administrador FK
+        char token_hash UK
+        datetime creado_en
+        datetime expira_en
+        datetime usado_en
+    }
 ```
 
 | Tabla | Descripción | Campos principales |
@@ -144,6 +175,9 @@ administrador ──< ventas ──< detalle_ventas >── productos >── ca
 | `proveedores` | Empresas que surten mercancía | `ID_Proveedor` (PK), `nombreEmpresa`, `telefono`, `contacto`, `ID_Categoria` (FK) |
 | `ventas` | Encabezado de cada venta | `ID_Venta` (PK), `fechaVenta` (DATE), `totalVenta`, `ID_Administrador` (FK) |
 | `detalle_ventas` | Líneas de cada venta | `ID_Detalle` (PK), `ID_Venta` (FK), `ID_Producto` (FK), `cantidad`, `precioUnitario`, `subtotal` |
+| `entradas` | Encabezado de cada entrada de mercancía | `ID_Entrada` (PK), `fechaEntrada` (DATE), `totalEntrada`, `ID_Proveedor` (FK), `ID_Administrador` (FK) |
+| `detalle_entradas` | Líneas de cada entrada | `ID_Detalle` (PK), `ID_Entrada` (FK), `ID_Producto` (FK), `cantidad`, `precioUnitario`, `subtotal` |
+| `recuperaciones_contrasena` | Tokens de recuperación de un solo uso | `ID_Recuperacion` (PK), `ID_Administrador` (FK), `token_hash` (UNIQUE), `creado_en`, `expira_en`, `usado_en` |
 
 Datos de ejemplo incluidos: 1 administrador, 4 categorías (Bebidas, Snacks, Lácteos, Aseo), 3 productos, 2 proveedores y 1 venta.
 
@@ -160,9 +194,12 @@ Datos de ejemplo incluidos: 1 administrador, 4 categorías (Bebidas, Snacks, Lá
 | una venta | se borran sus líneas de `detalle_ventas` (CASCADE) |
 | un producto que ya se vendió | la base lo **rechaza** (no hay `ON DELETE`) |
 | el administrador con ventas | la base lo **rechaza** |
+| un producto que ya se recibió en una entrada | la base lo **rechaza** (no hay `ON DELETE`) |
+| un proveedor con entradas | `entradas.ID_Proveedor` queda en `NULL` (el historial se conserva) |
+| una entrada | se borran sus líneas de `detalle_entradas` (CASCADE) |
 
-- **Falta una tabla de entradas de mercancía.** El requerimiento RF-12 pide registrar fecha, proveedor, producto, cantidad y precio unitario, y el modelo no lo soporta.
-- **Las contraseñas están en texto plano** en el script de ejemplo. Ver la advertencia de seguridad más abajo.
+- **Las entradas de mercancía** se guardan en dos tablas, igual que las ventas: el encabezado en `entradas` y cada producto recibido en `detalle_entradas`, con el precio unitario del momento. Al registrar una entrada se suma la cantidad a `productos.stockActual` dentro de una transacción.
+- **Las contraseñas se almacenan mediante `password_hash()`**. El script `db_9eleven.sql` incluye el hash de la contraseña del administrador de prueba, no la contraseña original en texto plano.
 
 ---
 
@@ -171,7 +208,7 @@ Datos de ejemplo incluidos: 1 administrador, 4 categorías (Bebidas, Snacks, Lá
 ### Requisitos
 
 - [XAMPP](https://www.apachefriends.org/) con **PHP 8.3** y **MariaDB 10.11** (o cualquier stack Apache + PHP ≥ 8.1 + MySQL/MariaDB).
-- Git.
+- Git y [Composer](https://getcomposer.org/).
 
 ### Pasos
 
@@ -187,33 +224,44 @@ Datos de ejemplo incluidos: 1 administrador, 4 categorías (Bebidas, Snacks, Lá
 3. **Crear la base de datos e importar el script:**
    - Abrir `http://localhost/phpmyadmin`.
    - Pestaña **Importar** → seleccionar `db_9eleven.sql`.
-   - Si phpMyAdmin pide una base primero, crea `db_9eleven` (cotejamiento `utf8mb4_unicode_ci`) y luego importa dentro de ella. El nombre debe coincidir con `DB_NAME` en `config.php`.
+   - Si phpMyAdmin pide una base primero, crea `db_9eleven` (cotejamiento `utf8mb4_unicode_ci`) y luego importa dentro de ella. El nombre debe coincidir con `db_name` en `config.local.php`.
 
-4. **Revisar la conexión.** `config.php` ya viene con los valores por defecto de XAMPP (`127.0.0.1`, base `db_9eleven`, usuario `root`, sin contraseña), así que normalmente no hay que tocar nada. Si tu MySQL tiene contraseña o usa otro puerto, edita las constantes `DB_*` al inicio del archivo.
+4. **Instalar las dependencias.** Desde la carpeta `9eleven`, ejecuta:
 
-5. **Abrir** `http://localhost/9eleven/`.
+   ```bash
+   composer install
+   ```
 
-6. **Iniciar sesión** con el administrador de prueba que crea el script: correo `admin@9eleven.com`. La contraseña está en la sentencia `INSERT INTO administrador` de `db_9eleven.sql`.
+   Composer instala PHPMailer en `vendor/`, que está excluido de Git.
+
+5. **Configurar la conexión y el correo.** Copia la plantilla como `config.local.php` (este archivo no se sube al repositorio):
+
+   ```bash
+   copy config.local.example.php config.local.php     # Windows
+   cp config.local.example.php config.local.php       # Linux/macOS
+   ```
+
+   Los valores de la base de datos son los por defecto de XAMPP (`127.0.0.1`, base `db_9eleven`, usuario `root`, sin contraseña). Edita también `app_base_url` si instalaste el proyecto en otra ruta y completa la sección `mail` con el host, puerto, cifrado, usuario y contraseña SMTP y el correo remitente. No compartas ni subas `config.local.php`.
+
+6. **Abrir** `http://localhost/9eleven/`.
+
+7. **Probar la recuperación** desde «¿Olvidaste tu contraseña?» en el login. Ingresa el correo de prueba y abre el enlace recibido antes de que venza. Si la base ya existía, ejecuta una sola vez `migraciones/003_recuperacion_contrasena.sql` en phpMyAdmin antes de probar.
+
+8. **Iniciar sesión** con el administrador de prueba que crea el script: correo `admin@9eleven.com`. La contraseña de prueba corresponde al hash almacenado en `db_9eleven.sql`; el script no contiene la contraseña original en texto plano.
 
 ### Problemas comunes
 
 | Síntoma | Causa probable |
 |---------|----------------|
-| "Connection refused" / error PDO | MySQL no está iniciado o los datos de `config.php` son incorrectos. |
-| Caracteres raros (ñ, tildes) | Base o conexión sin `utf8mb4`. |
-| El correo de recuperación nunca llega | XAMPP no trae servidor de correo configurado. Ver issue de recuperación de contraseña. |
-| Página en blanco | Activar `display_errors` en `php.ini` en desarrollo. |
+| "No se pudo conectar con el sistema" | MySQL no está iniciado o los datos de `config.local.php` son incorrectos. El detalle técnico queda en el log de Apache (`xampp/apache/logs/error.log`). |
+| "El sistema no está configurado" | Falta `config.local.php`: cópialo desde `config.local.example.php`. |
 
 ---
 
 ## Limitaciones de seguridad conocidas
 
-Este es un proyecto académico pensado para correr **en local (XAMPP) con datos de ejemplo**. Antes de usarlo con datos reales o ponerlo en internet hay que resolver lo siguiente. Son tareas abiertas para quien continúe el proyecto (búscalas en los [issues](../../issues) con la etiqueta `security`):
+EEste es un proyecto académico pensado para correr **en local (XAMPP con datos de ejemplo)**. Antes de usarlo con datos reales o ponerlo en internet, revisa las tareas abiertas en los [issues](../../issues) con la etiqueta `security`.
 
-- Las contraseñas se guardan **en texto plano** (la columna `contrasena` guarda el valor tal cual). Deben guardarse con `password_hash()` y validarse con `password_verify()`.
-- El login acepta contraseñas en texto plano a propósito, para los datos de ejemplo. Basta con guardar hashes en la base y quitar esa rama del código.
-- No hay protección CSRF en los formularios ni `session_regenerate_id()` al iniciar sesión.
-- `cambiarContrasena.php` es pública y no limita intentos: permite probar contraseñas sin freno.
 - Si falla la conexión, `config.php` muestra el mensaje del error en pantalla, que puede revelar usuario y servidor.
 
 > La contraseña del administrador que trae `db_9eleven.sql` es **solo de prueba**. No la reutilicen en ningún otro sitio y cambienla si instalan el sistema en un servidor accesible desde internet.
@@ -228,7 +276,7 @@ El proyecto no necesita compilación: basta un servidor con PHP y MariaDB.
 
 1. Subir los archivos a `public_html/` (FTP o administrador de archivos).
 2. Crear base de datos y usuario en **MySQL Databases**; importar `db_9eleven.sql` desde phpMyAdmin.
-3. Crear `config.php` con las credenciales del hosting.
+3. Crear `config.local.php` (a partir de `config.local.example.php`) con las credenciales del hosting.
 4. Activar **HTTPS** (Let's Encrypt / SSL del hosting).
 5. Seleccionar **PHP 8.3** en el selector de versión.
 
@@ -288,7 +336,7 @@ $paginaActual = 'productos.php';
 // 3) HTML: include header + sidebar, contenido, include footer
 ```
 
-- **Login** (`index.php`): busca al administrador por `email` y guarda `$_SESSION['admin_id']` y `$_SESSION['admin_email']`. Acepta contraseñas hasheadas (`password_verify`) **y** en texto plano (`hash_equals`); esto último existe solo para los datos de ejemplo.
+- **Login** (`index.php`): busca al administrador por `email`, valida la contraseña exclusivamente con `password_verify()` y guarda `$_SESSION['admin_id']` y `$_SESSION['admin_email']` al iniciar sesión correctamente.
 - **Vistas dentro de un módulo:** `productos.php` usa `?vista=lista|nuevo|consultar|eliminar` para mostrar distintos formularios en la misma página; las acciones llegan por POST (`accion_nuevo`, `accion_eliminar`, `accion_consultar`).
 - **Mensajes:** variables `$error` y `$exito`, impresas con las clases CSS `mensaje-error` y `mensaje-ok`.
 - **Menú:** `includes/sidebar.php` tiene un arreglo `$items` (archivo => etiqueta). Para agregar un módulo, crea el `.php`, define `$paginaActual` con su nombre de archivo y añade la entrada al arreglo; así se resalta como activo.
@@ -333,9 +381,9 @@ git push origin feature/nombre-corto
 | Categorías | Crear, consultar y eliminar (por nombre). Muestra cuántos productos tiene cada una. **No se puede editar** y permite nombres duplicados. |
 | Proveedores | Crear, consultar y eliminar (por nombre). **No se puede editar.** No se relacionan con productos ni con compras: solo guardan empresa, contacto, teléfono y categoría. |
 | Reportes | Solo 1 de los 4 reportes pedidos: **productos más vendidos** (con filtro), más dos indicadores del mes. Faltan movimientos de inventario, stock bajo y valor del inventario. |
-| Cambiar contraseña | Pública; pide email, contraseña actual y la nueva (mínimo 6 caracteres) y guarda con `password_hash`. **Cambia, no recupera:** si se olvida la clave, no hay forma de restablecerla. |
-| Cerrar sesión | `cerrarSesion.php` vacía `$_SESSION`, destruye la sesión y redirige al login. No borra la cookie de sesión y se activa con un simple enlace (GET). |
-
+| Cambiar contraseña | Requiere sesión; pide email, contraseña actual y la nueva (mínimo 6 caracteres) y guarda con `password_hash`. |
+| Recuperar contraseña | `solicitarRecuperacion.php` envía un enlace por SMTP; `restablecerContrasena.php` acepta tokens vigentes de un solo uso y guarda la clave con `password_hash`. |
+| Cerrar sesión | `cerrarSesion.php` solo acepta peticiones POST con token CSRF válido; el botón *Log Out* del header es un formulario. Vacía `$_SESSION`, borra la cookie de sesión del navegador, destruye la sesión y redirige al login. |
 ### Pendientes principales
 
 El documento de revisión de requerimientos aprobó el alcance pero dejó **tres hallazgos pendientes**; al revisar el código se sumaron otros. Los principales:
@@ -343,7 +391,6 @@ El documento de revisión de requerimientos aprobó el alcance pero dejó **tres
 | Pendiente | Origen |
 |-----------|--------|
 | Editar productos, categorías y proveedores (hoy solo hay crear/consultar/eliminar) | CU 2.2.4, 2.3.4, 2.4.4 |
-| Registro de **entradas de mercancía** con proveedor, producto, cantidad y precio | RF-12 |
 | Caso de uso explícito de **nueva venta** | CU 2.5.1 |
 | Reportes que faltan: movimientos de inventario, stock bajo y valor del inventario | RF-14 |
 | Recuperar una contraseña olvidada por correo | RF-03 / CU 1.2 |

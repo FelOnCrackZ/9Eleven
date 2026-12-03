@@ -6,7 +6,10 @@
         </a>
     </div>
     <div class="usuario">
-        <a href="cerrarSesion.php">Log Out</a>
+                <form method="POST" action="cerrarSesion.php" style="margin:0;">
+            <?= csrfCampo() ?>
+            <button type="submit" style="background:none; border:none; color:inherit; font:inherit; cursor:pointer; padding:0;">Log Out</button>
+        </form>
         <div class="avatar"></div>
     </div>
 </header>
